@@ -225,6 +225,7 @@ import {
   resolveScopedNewThreadProjectRef,
   shouldNavigateAfterThreadPark,
   sidebarListItemId,
+  sidebarShelfId,
   sidebarThreadKeyAtY,
   useSnoozeWakeClock,
   threadShortcutContext,
@@ -376,7 +377,7 @@ function SidebarSortableContext({
   settledExpanded,
   settledVisibleCount,
   routeThreadKey,
-  snoozedThreadCount,
+  waitingThreadCount,
 }: Required<
   Omit<Parameters<typeof createSidebarSortingStrategy>[0], "cardHeight" | "slimHeight">
 > & {
@@ -389,7 +390,7 @@ function SidebarSortableContext({
     settledExpanded,
     settledVisibleCount,
     routeThreadKey,
-    snoozedThreadCount,
+    waitingThreadCount,
   });
   return (
     <SortableContext items={items.map(sidebarListItemId)} strategy={strategy}>
@@ -405,8 +406,7 @@ const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 const REVEAL_ROW_CLASS_NAME =
   "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
 const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
-const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
-const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
+const WAITING_SHELF_EXPANDED_KEY = "t3code:sidebar:waiting-expanded";
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -516,13 +516,8 @@ function useSidebarThreads(input: {
     false,
     Schema.Boolean,
   );
-  const [snoozedShelfExpanded, setSnoozedShelfExpanded] = useLocalStorage(
-    SNOOZED_SHELF_EXPANDED_KEY,
-    false,
-    Schema.Boolean,
-  );
-  const [workingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
-    WORKING_SHELF_EXPANDED_KEY,
+  const [waitingShelfExpanded, setWaitingShelfExpanded] = useLocalStorage(
+    WAITING_SHELF_EXPANDED_KEY,
     false,
     Schema.Boolean,
   );
@@ -569,8 +564,8 @@ function useSidebarThreads(input: {
     workingThreads,
     snoozedThreads,
     settledThreads,
-    workingShelfExpanded,
-    snoozedShelfExpanded,
+    workingShelfExpanded: waitingShelfExpanded,
+    snoozedShelfExpanded: waitingShelfExpanded,
     settledShelfExpanded,
     workingRouteThreadKey: routeRowThreadKey,
     parkedRouteThreadKey: shelfRouteThreadKey,
@@ -653,10 +648,8 @@ function useSidebarThreads(input: {
       })),
     settledShelfExpanded,
     toggleSettledShelf: () => setSettledShelfExpanded((value) => !value),
-    snoozedShelfExpanded,
-    toggleSnoozedShelf: () => setSnoozedShelfExpanded((value) => !value),
-    workingShelfExpanded,
-    toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
+    waitingShelfExpanded,
+    toggleWaitingShelf: () => setWaitingShelfExpanded((value) => !value),
     projectFolders,
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
@@ -1365,10 +1358,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     showMoreSettled,
     settledShelfExpanded,
     toggleSettledShelf,
-    snoozedShelfExpanded,
-    toggleSnoozedShelf,
-    workingShelfExpanded,
-    toggleWorkingShelf,
+    waitingShelfExpanded,
+    toggleWaitingShelf,
     projectFolders,
     toggleProjectFolder,
     toggleProjectFolderShowAll,
@@ -1417,8 +1408,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       sections: [
         ["pinned", pinnedThreads],
         ["active", projectFolders === null ? activeThreads : []],
-        ["working", workingShelfExpanded ? visibleWorkingThreads : []],
-        ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
+        ["working", waitingShelfExpanded ? visibleWorkingThreads : []],
+        ["snoozed", waitingShelfExpanded ? visibleSnoozedThreads : []],
         ["settled", settledShelfExpanded ? renderedSettledThreads : []],
       ],
       routeKey: routeRowThreadKey,
@@ -2276,12 +2267,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const activeRows = rowsOf(activeThreads, "active");
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...activeRows);
-    if (workingThreads.length > 0) {
-      items.push({ kind: "marker", marker: "working-header" });
+    if (workingThreads.length + snoozedThreads.length > 0) {
+      items.push({ kind: "marker", marker: "waiting-header" });
       items.push(...rowsOf(visibleWorkingThreads, "working"));
-    }
-    if (snoozedThreads.length > 0) {
-      items.push({ kind: "marker", marker: "snoozed-header" });
       items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
     }
     items.push({ kind: "marker", marker: "settled-header" });
@@ -2337,8 +2325,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
     draftsExpanded,
-    workingShelfExpanded,
-    snoozedShelfExpanded,
+    waitingShelfExpanded,
     settledShelfExpanded,
     showEmptyState,
   ].join(":");
@@ -3715,7 +3702,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 settledExpanded={settledShelfExpanded}
                 settledVisibleCount={settledVisibleCount}
                 routeThreadKey={routeRowThreadKey}
-                snoozedThreadCount={snoozedThreads.length}
+                waitingThreadCount={workingThreads.length + snoozedThreads.length}
               >
                 <ul
                   ref={attachTreeRef}
@@ -3786,13 +3773,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           activeGroup={outline?.active}
                           layout={outline?.differences.layout ?? rowLayout}
                           section={section}
-                          navigationParent={
-                            outline?.id ??
-                            folderRow ??
-                            (section === "working" || section === "snoozed" || section === "settled"
-                              ? `shelf:${section}`
-                              : undefined)
-                          }
+                          navigationParent={outline?.id ?? folderRow ?? sidebarShelfId(section)}
                           variantAction={
                             section === "snoozed"
                               ? "unsnooze"
@@ -4088,32 +4069,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             />,
                           );
                           break;
-                        case "working-header":
+                        case "waiting-header":
                           items.push(
                             <SidebarSectionHeader
-                              key="working-shelf-header"
-                              marker="working-header"
+                              key="waiting-shelf-header"
+                              marker="waiting-header"
                               className="mt-auto"
-                              label={gt({ context: "sidebar section" })`Working`}
-                              count={workingThreads.length}
+                              label={gt({ context: "sidebar section" })`Waiting`}
+                              count={workingThreads.length + snoozedThreads.length}
                               toggle={{
-                                expanded: workingShelfExpanded,
-                                onToggle: toggleWorkingShelf,
-                              }}
-                            />,
-                          );
-                          break;
-                        case "snoozed-header":
-                          items.push(
-                            <SidebarSectionHeader
-                              key="snoozed-shelf-header"
-                              marker="snoozed-header"
-                              className={cn(workingThreads.length === 0 && "mt-auto")}
-                              label={gt({ context: "sidebar section" })`Snoozed`}
-                              count={snoozedThreads.length}
-                              toggle={{
-                                expanded: snoozedShelfExpanded,
-                                onToggle: toggleSnoozedShelf,
+                                expanded: waitingShelfExpanded,
+                                onToggle: toggleWaitingShelf,
                               }}
                             />,
                           );
