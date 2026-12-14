@@ -42,6 +42,7 @@ import { textDirection } from "~/textDirection";
 import {
   animateSidebarLayoutChanges,
   resolveThreadLastVisitedAt,
+  sidebarShelfId,
   type SidebarSection,
   type ThreadGroupDestination,
 } from "../Sidebar.logic";
@@ -333,9 +334,7 @@ export function SidebarThreadGroup(props: {
       <button
         type="button"
         data-sidebar-row={id}
-        data-sidebar-parent={
-          section === "active" || section === "pinned" ? undefined : `shelf:${section}`
-        }
+        data-sidebar-parent={sidebarShelfId(section)}
         aria-expanded={!collapsed}
         onClick={props.onToggle}
         className={cn(
