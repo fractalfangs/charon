@@ -165,14 +165,14 @@ describe("sidebar collision detection", () => {
   });
 
   // The shelves sit at the end of the list, where the lifted card stops with its middle nearer to
-  // Snoozed than to Settled. Snoozed takes no drops, so the card could not be settled.
+  // Waiting than to Settled. Waiting takes no drops, so the card could not be settled.
   it("settles by the pointer where the lifted card cannot reach, except over its own place", () => {
     const items = [
       pinnedHeader,
       divider,
       thread("source", "active"),
       thread("last", "active"),
-      marker("snoozed-header"),
+      marker("waiting-header"),
       settledHeader,
       marker("settled-placeholder"),
     ];
