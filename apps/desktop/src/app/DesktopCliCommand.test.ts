@@ -441,11 +441,25 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         const home = yield* fs.makeTempDirectoryScoped();
         const linuxHome = yield* fs.makeTempDirectoryScoped();
         const aliasDir = `${linuxHome}/alias`;
-        const distroPath = `${aliasDir}:${linuxHome}/.local/bin:/usr/bin:/bin`;
+        const fixtureBin = path.join(linuxHome, "fixture-bin");
+        const loginShell = path.join(fixtureBin, "login-shell");
+        const distroPath = `${fixtureBin}:${aliasDir}:${linuxHome}/.local/bin:/usr/bin:/bin`;
         const distroEnv = { HOME: linuxHome, PATH: distroPath, WSL_DISTRO_NAME: "Ubuntu" };
-        for (const profile of [".profile", ".zprofile"]) {
-          yield* fs.writeFileString(path.join(linuxHome, profile), "echo 'Welcome to Ubuntu'\n");
-        }
+        yield* fs.makeDirectory(fixtureBin);
+        yield* fs.writeFileString(path.join(linuxHome, ".profile"), "echo 'Welcome to Ubuntu'\n");
+        // Run the fixture profile without inheriting the host's system login PATH.
+        yield* fs.writeFileString(
+          loginShell,
+          '#!/bin/sh\n. "$HOME/.profile"\nexec /bin/sh -c "$2"\n',
+          {
+            mode: 0o755,
+          },
+        );
+        yield* fs.writeFileString(
+          path.join(fixtureBin, "getent"),
+          '#!/bin/sh\nprintf "fixture:x:1000:1000::%s:%s/fixture-bin/login-shell\\n" "$HOME" "$HOME"\n',
+          { mode: 0o755 },
+        );
         // Stands in for wsl.exe: the script runs in a real shell, and nothing else may be spawned.
         const real = yield* ChildProcessSpawner.ChildProcessSpawner;
         const wslArgs: Array<ReadonlyArray<unknown>> = [];
